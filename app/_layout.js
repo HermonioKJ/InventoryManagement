@@ -1,0 +1,25 @@
+// app/_layout.js
+import { Stack } from 'expo-router';
+import TopAppBar from '../components/Top-appBar';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet } from 'react-native';
+
+//customize shit based on the screens
+export default function Layout() {
+  return (
+  <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+  <TopAppBar/>
+  <Stack screenOptions={{headerShown:false}} style={styles.stack}/>
+  </SafeAreaView>
+);
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    flexDirection: 'column'
+  },
+  stack: {
+    flex: 1,
+  },
+});
