@@ -21,7 +21,7 @@ export default StyleSheet.create({
     borderWidth: 1, borderColor: '#4a4c50ff', borderRadius: 10, padding: 5, paddingHorizontal: 10
   },
   themeColor1: {
-    backgroundColor: "#d20000",
+    backgroundColor: "#f6d657",
   },
   themeColor2: {
     backgroundColor: "#4a4c50ff",

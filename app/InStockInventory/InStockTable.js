@@ -12,7 +12,9 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import globalstyle from '../globalstyle';
+import { useRouter } from 'expo-router';
 import Entypo from '@expo/vector-icons/Entypo';
+import AddForm from './form';
 
 const ITEMS_PER_PAGE = 9;
 
@@ -31,7 +33,7 @@ const DEFAULT_DATA = [
   { code: 'Ax35', name: 'Product 6', inventory: 40, unit: '5ml', category: 'Category D' },
 ];
 
-export default function InStockTable({ router }) {
+export default function InStockTable() {
   const [tableData, setTableData] = useState([]);
   const [selectedItem, setSelectedItem] = useState(null);
   const [editableItem, setEditableItem] = useState(false);
@@ -39,11 +41,18 @@ export default function InStockTable({ router }) {
   const [editableFields, setEditableFields] = useState({});
   const [page, setPage] = useState(1);
   const [searchItem, setsearchItem] = useState('');
+  const router = useRouter();
+
+  const [addFormVisible, setAddFormVisible] = useState(false);
 
   // Filter state
   const [filterModal, setFilterModal] = useState(false);
-  const [filterCategory, setFilterCategory] = useState('');
-  const [filterUnit, setFilterUnit] = useState('');
+  const [filterCategories, setFilterCategories] = useState([]);
+  const [filterUnits, setFilterUnits] = useState([]);
+
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [unitOpen, setUnitOpen] = useState(false);
+
   const [sortInventory, setSortInventory] = useState(''); // 'asc' | 'desc'
 
   /* ---------- LOAD ---------- */
@@ -71,8 +80,16 @@ export default function InStockTable({ router }) {
       item.name.toLowerCase().includes(searchItem.toLowerCase()) ||
       item.code.toLowerCase().includes(searchItem.toLowerCase())
     )
-    .filter(item => filterCategory ? item.category === filterCategory : true)
-    .filter(item => filterUnit ? item.unit === filterUnit : true)
+    .filter(item =>
+      filterCategories.length
+        ? filterCategories.includes(item.category)
+        : true
+    )
+    .filter(item =>
+      filterUnits.length
+        ? filterUnits.includes(item.unit)
+        : true
+    )
     .sort((a, b) => {
       if (!sortInventory) return 0;
       return sortInventory === 'asc' ? a.inventory - b.inventory : b.inventory - a.inventory;
@@ -85,7 +102,34 @@ export default function InStockTable({ router }) {
     page * ITEMS_PER_PAGE
   );
 
-  const displayedData = searchItem.length > 0 || filterCategory || filterUnit || sortInventory ? filteredData : paginatedData;
+ const displayedData =
+  searchItem.length > 0 ||
+  filterCategories.length ||
+  filterUnits.length ||
+  sortInventory
+    ? filteredData
+    : paginatedData;
+
+  const Chip = ({ label, onRemove }) => (
+    <View
+      style={[{
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 20,
+        marginRight: 6,
+        marginBottom: 6,
+      }, globalstyle.themeColor1]}
+    >
+      <Text style={{ color: 'white', marginRight: 6 }}>{label}</Text>
+      <Pressable onPress={onRemove}>
+        <Text style={{ color: 'white', fontWeight: 'bold' }}>×</Text>
+      </Pressable>
+    </View>
+  );
+
+
 
   /* ---------- RESET (DEV) ---------- */
   const resetInventory = async () => {
@@ -94,8 +138,8 @@ export default function InStockTable({ router }) {
     setPage(1);
     setModalVisible(false);
     setsearchItem('');
-    setFilterCategory('');
-    setFilterUnit('');
+    setFilterCategories([]);
+    setFilterUnits([]);
     setSortInventory('');
     Alert.alert('Dev Reset', 'Local inventory reset to defaults');
   };
@@ -128,9 +172,23 @@ export default function InStockTable({ router }) {
     </TouchableOpacity>
   );
 
-  // Get unique categories and units for filter options
   const uniqueCategories = [...new Set(tableData.map(item => item.category))];
   const uniqueUnits = [...new Set(tableData.map(item => item.unit))];
+
+  const closeFilterModal = () => {
+    setFilterModal(false);
+    setCategoryOpen(false);
+    setUnitOpen(false);
+  };
+
+  const clearAllFilters = () => {
+  setFilterCategories([]);
+  setFilterUnits([]);
+  setSortInventory('');
+  setCategoryOpen(false);
+  setUnitOpen(false);
+  };
+
 
   return (
     <View style={{ flex: 1, gap: 10, padding: 10 }}>
@@ -141,20 +199,19 @@ export default function InStockTable({ router }) {
           value={searchItem}
           onChangeText={text => setsearchItem(text)}
           placeholder='Search'
-          style={[styles.SearchBar, { marginBottom: 10, flex: 4 }]}
+          style={[styles.SearchBar, {flex: 4 }]}
         />
         {/* Filter */}
         <TouchableOpacity
           onPress={() => setFilterModal(true)}
-          style={{
-            backgroundColor: "#d20000",
+          style={[{
             padding: 10,
             borderRadius: 8,
             alignItems: "center",
             justifyContent: "center",
             height: 40,
-          }}
-        >
+          }, globalstyle.themeColor1]}
+      >  
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Text style={{ color: 'white' }}>Filter</Text>
             <Entypo name="funnel" size={20} color="white" />
@@ -163,20 +220,25 @@ export default function InStockTable({ router }) {
       </View>
 
       {/* Title + Add */}
-      <View style={{ flexDirection: 'row', marginBottom: 10 }}>
+
+      <AddForm
+        visible={addFormVisible}
+        onClose={() => setAddFormVisible(false)}
+      />
+
+      <View style={{ flexDirection: 'row', marginBottom: 10, alignItems: 'center' }}>
         <Text style={{ fontWeight: 'bold', fontSize: 25, flex: 3 }}>
           In Stock Inventory
         </Text>
         <TouchableOpacity
-          onPress={() => router.push('/InStockInventory/form')}
-          style={{
-            backgroundColor: "#d20000",
+          onPress={() => setAddFormVisible(true)}
+          style={[{
             padding: 10,
             borderRadius: 8,
             alignItems: "center",
             justifyContent: "center",
             height: 40
-          }}
+          }, globalstyle.themeColor1]}
         >
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Text style={{ color: 'white' }}>Add</Text>
@@ -200,7 +262,10 @@ export default function InStockTable({ router }) {
       />
 
       {/* PAGINATION */}
-      {(!searchItem && !filterCategory && !filterUnit && !sortInventory) && (
+      {!searchItem &&
+      filterCategories.length === 0 &&
+      filterUnits.length === 0 &&
+      !sortInventory && (
         <View style={styles.pagination}>
           <Pressable disabled={page === 1} onPress={() => setPage(p => p - 1)}>
             <Text style={{ opacity: page === 1 ? 0.4 : 1 }}>Prev</Text>
@@ -214,10 +279,11 @@ export default function InStockTable({ router }) {
         </View>
       )}
 
-      {/* DEV RESET */}
+
+      {/* DEV - RESET BUTTON */}
       {__DEV__ && (
         <Pressable
-          style={[styles.button, { backgroundColor: '#dc3545', margin: 12 }]}
+          style={[styles.button, globalstyle.themeColor1, { margin: 12 }]}
           onPress={resetInventory}
         >
           <Text style={styles.buttonText}>Reset Local Data</Text>
@@ -247,9 +313,9 @@ export default function InStockTable({ router }) {
               </View>
             ))}
 
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
+            <View style={{flexDirection: 'row', gap: 10, marginTop: 20, justifyContent:'space-evenly'}}>
               <Pressable
-                style={styles.button}
+                style={[styles.button, globalstyle.themeColor1, {flex:1}]}
                 onPress={() => {
                   if (editableItem) {
                     setTableData(d =>
@@ -263,7 +329,7 @@ export default function InStockTable({ router }) {
               </Pressable>
 
               <Pressable
-                style={styles.button}
+                style={[styles.button, globalstyle.themeColor1, {flex:1}]}
                 onPress={() => Alert.alert('Delete?', 'Confirm delete', [
                   { text: 'Cancel', style: 'cancel' },
                   { text: 'OK', onPress: handleDelete },
@@ -278,50 +344,169 @@ export default function InStockTable({ router }) {
 
       {/* FILTER MODAL */}
       <Modal visible={filterModal} transparent animationType="fade">
-        <Pressable style={styles.modalOverlay} onPress={() => setFilterModal(false)}>
-          <Pressable style={styles.modalContent} onPress={e => e.stopPropagation()}>
-            <Text style={{ fontWeight: 'bold', fontSize: 20, marginBottom: 10 }}>Filters</Text>
-
-            <Text style={{ fontWeight: 'bold', marginTop: 10 }}>Category</Text>
-            {uniqueCategories.map(cat => (
-              <TouchableOpacity key={cat} onPress={() => setFilterCategory(cat)} style={{ padding: 6 }}>
-                <Text style={{ color: filterCategory === cat ? 'red' : 'black' }}>{cat}</Text>
-              </TouchableOpacity>
-            ))}
-            <TouchableOpacity onPress={() => setFilterCategory('')} style={{ padding: 6 }}>
-              <Text style={{ color: filterCategory === '' ? 'red' : 'black' }}>All</Text>
-            </TouchableOpacity>
-
-            <Text style={{ fontWeight: 'bold', marginTop: 10 }}>Unit</Text>
-            {uniqueUnits.map(u => (
-              <TouchableOpacity key={u} onPress={() => setFilterUnit(u)} style={{ padding: 6 }}>
-                <Text style={{ color: filterUnit === u ? 'red' : 'black' }}>{u}</Text>
-              </TouchableOpacity>
-            ))}
-            <TouchableOpacity onPress={() => setFilterUnit('')} style={{ padding: 6 }}>
-              <Text style={{ color: filterUnit === '' ? 'red' : 'black' }}>All</Text>
-            </TouchableOpacity>
-
-            <Text style={{ fontWeight: 'bold', marginTop: 10 }}>Sort Inventory</Text>
-            <TouchableOpacity onPress={() => setSortInventory('asc')} style={{ padding: 6 }}>
-              <Text style={{ color: sortInventory === 'asc' ? 'red' : 'black' }}>Ascending</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setSortInventory('desc')} style={{ padding: 6 }}>
-              <Text style={{ color: sortInventory === 'desc' ? 'red' : 'black' }}>Descending</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setSortInventory('')} style={{ padding: 6 }}>
-              <Text style={{ color: sortInventory === '' ? 'red' : 'black' }}>None</Text>
-            </TouchableOpacity>
+      <Pressable style={styles.modalOverlay} onPress={closeFilterModal}>
+        <Pressable style={styles.modalContent} onPress={e => e.stopPropagation()}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Text style={{ fontWeight: 'bold', fontSize: 20 }}>
+              Filters
+            </Text>
 
             <Pressable
-              style={[styles.button, { marginTop: 20 }]}
-              onPress={() => setFilterModal(false)}
+              onPress={clearAllFilters}
+              style={[styles.button, globalstyle.themeColor1, { paddingHorizontal: 12 }]}
             >
-              <Text style={styles.buttonText}>Apply</Text>
+              <Text style={styles.buttonText}>Clear All</Text>
             </Pressable>
+          </View>
+
+         
+
+          {/* CATEGORY */}
+          <Text style={{ fontWeight: 'bold', marginTop: 10 }}>Category</Text>
+
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginVertical: 6 }}>
+            {filterCategories.map(cat => (
+              <Chip
+                key={cat}
+                label={cat}
+                onRemove={() => setFilterCategories(prev => prev.filter(c => c !== cat))}
+              />
+            ))}
+          </View>
+
+          <Pressable
+            onPress={() => setCategoryOpen(o => !o)}
+            style={{
+              borderWidth: 1,
+              borderRadius: 8,
+              padding: 10,
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Text>Select category</Text>
+            <Text>{categoryOpen ? '▲' : '▼'}</Text>
           </Pressable>
+
+          {categoryOpen && (
+            <View
+              style={{
+                borderWidth: 1,
+                borderRadius: 8,
+                marginTop: 6,
+                maxHeight: 150,
+              }}
+            >
+              {uniqueCategories.map(cat => (
+                <Pressable
+                  key={cat}
+                  onPress={() =>
+                    setFilterCategories(prev =>
+                      prev.includes(cat) ? prev : [...prev, cat]
+                    )
+                  }
+                  style={{ padding: 10 }}
+                >
+                  <Text>{cat}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+
+          {/* UNIT */}
+          <Text style={{ fontWeight: 'bold', marginTop: 16 }}>Unit</Text>
+
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginVertical: 6 }}>
+            {filterUnits.map(u => (
+              <Chip
+                key={u}
+                label={u}
+                onRemove={() => setFilterUnits(prev => prev.filter(x => x !== u))}
+              />
+            ))}
+          </View>
+
+          <Pressable
+            onPress={() => setUnitOpen(o => !o)}
+            style={{
+              borderWidth: 1,
+              borderRadius: 8,
+              padding: 10,
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Text>Select unit</Text>
+            <Text>{unitOpen ? '▲' : '▼'}</Text>
+          </Pressable>
+
+          {unitOpen && (
+            <View
+              style={{
+                borderWidth: 1,
+                borderRadius: 8,
+                marginTop: 6,
+                maxHeight: 150,
+              }}
+            >
+              {uniqueUnits.map(u => (
+                <Pressable
+                  key={u}
+                  onPress={() =>
+                    setFilterUnits(prev =>
+                      prev.includes(u) ? prev : [...prev, u]
+                    )
+                  }
+                  style={{ padding: 10 }}
+                >
+                  <Text>{u}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+
+          {/* SORT */}
+          <Text style={{ fontWeight: 'bold', marginTop: 16 }}>
+            Sort Inventory
+          </Text>
+
+          <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
+            <Pressable onPress={() => setSortInventory('asc')}>
+              <Text style={{ color: sortInventory === 'asc' ? 'red' : 'black' }}>
+                Ascending
+              </Text>
+            </Pressable>
+
+            <Pressable onPress={() => setSortInventory('desc')}>
+              <Text style={{ color: sortInventory === 'desc' ? 'red' : 'black' }}>
+                Descending
+              </Text>
+            </Pressable>
+
+            <Pressable onPress={() => setSortInventory('')}>
+              <Text style={{ color: sortInventory === '' ? 'red' : 'black' }}>
+                None
+              </Text>
+            </Pressable>
+          </View>
+
+          <Pressable
+            style={[styles.button, globalstyle.themeColor1, { marginTop: 20 }]}
+            onPress={closeFilterModal}
+          >
+            <Text style={styles.buttonText}>Apply</Text>
+          </Pressable>
+
         </Pressable>
-      </Modal>
+      </Pressable>
+    </Modal>
+      
     </View>
   );
 }
@@ -343,7 +528,7 @@ const styles = StyleSheet.create({
   fieldRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
   label: { width: 90, fontWeight: 'bold' },
   modalText: { flex: 1, paddingVertical: 4 },
-  button: { flex: 1, backgroundColor: '#d20000', padding: 10, alignItems: 'center', borderRadius: 6 },
-  buttonText: { color: 'white', fontWeight: 'bold' },
+  button: { padding: 10, alignItems: 'center', borderRadius: 6 },
+  buttonText: { color: 'white', fontWeight: 'bold'},
   SearchBar: { borderWidth: 1, borderColor: 'black', borderRadius: 10, paddingHorizontal: 10 },
 });
