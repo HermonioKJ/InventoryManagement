@@ -1,7 +1,7 @@
 import { Alert } from 'react-native';
 import { Pressable, TextInput, TouchableOpacity } from 'react-native';
 import { Modal, Text, View } from 'react-native';
-import styles from './InStockTable'
+import styles from '../InStockTable'
 
 export default function AddForm({ visible, onClose }) {
   return (

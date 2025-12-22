@@ -9,12 +9,13 @@ import {
   Pressable,
   TextInput,
   Alert,
+  ScrollView,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import globalstyle from '../globalstyle';
 import { useRouter } from 'expo-router';
 import Entypo from '@expo/vector-icons/Entypo';
-import AddForm from './form';
+import AddForm from './(components)/FormModal';
 
 const ITEMS_PER_PAGE = 9;
 
@@ -25,12 +26,12 @@ const DEFAULT_DATA = [
   { code: 'Ax33', name: 'Product 4', inventory: 15, unit: '2ml', category: 'Category B' },
   { code: 'Ax34', name: 'Product 5', inventory: 12, unit: '2ml', category: 'Category B' },
   { code: 'Ax35', name: 'Product 6', inventory: 40, unit: '5ml', category: 'Category B' },
-  { code: 'Ax30', name: 'Product 1', inventory: 23, unit: '1ml', category: 'Category C' },
-  { code: 'Ax31', name: 'Product 2', inventory: 24, unit: '1ml', category: 'Category C' },
-  { code: 'Ax32', name: 'Product 3', inventory: 30, unit: '1ml', category: 'Category C' },
-  { code: 'Ax33', name: 'Product 4', inventory: 15, unit: '2ml', category: 'Category D' },
-  { code: 'Ax34', name: 'Product 5', inventory: 12, unit: '2ml', category: 'Category D' },
-  { code: 'Ax35', name: 'Product 6', inventory: 40, unit: '5ml', category: 'Category D' },
+  { code: 'Ax30', name: 'Product 1', inventory: 23, unit: '10ml', category: 'Category C' },
+  { code: 'Ax31', name: 'Product 2', inventory: 24, unit: '11ml', category: 'Category C' },
+  { code: 'Ax32', name: 'Product 3', inventory: 30, unit: '12ml', category: 'Category C' },
+  { code: 'Ax33', name: 'Product 4', inventory: 15, unit: '3ml', category: 'Category D' },
+  { code: 'Ax34', name: 'Product 5', inventory: 12, unit: '24ml', category: 'Category D' },
+  { code: 'Ax35', name: 'Product 6', inventory: 40, unit: '55ml', category: 'Category D' },
 ];
 
 export default function InStockTable() {
@@ -49,11 +50,10 @@ export default function InStockTable() {
   const [filterModal, setFilterModal] = useState(false);
   const [filterCategories, setFilterCategories] = useState([]);
   const [filterUnits, setFilterUnits] = useState([]);
+  const [sortInventory, setSortInventory] = useState(''); // 'asc' | 'desc'
 
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [unitOpen, setUnitOpen] = useState(false);
-
-  const [sortInventory, setSortInventory] = useState(''); // 'asc' | 'desc'
 
   /* ---------- LOAD ---------- */
   useEffect(() => {
@@ -92,12 +92,18 @@ export default function InStockTable() {
     )
     .sort((a, b) => {
       if (!sortInventory) return 0;
-      return sortInventory === 'asc' ? a.inventory - b.inventory : b.inventory - a.inventory;
+      return sortInventory === 'asc'
+        ? a.inventory - b.inventory
+        : b.inventory - a.inventory;
     });
 
   /* ---------- PAGINATION ---------- */
-  const totalPages = Math.max(1, Math.ceil(tableData.length / ITEMS_PER_PAGE));
-  const paginatedData = tableData.slice(
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredData.length / ITEMS_PER_PAGE)
+  );
+
+  const paginatedData = filteredData.slice(
     (page - 1) * ITEMS_PER_PAGE,
     page * ITEMS_PER_PAGE
   );
@@ -128,8 +134,6 @@ export default function InStockTable() {
       </Pressable>
     </View>
   );
-
-
 
   /* ---------- RESET (DEV) ---------- */
   const resetInventory = async () => {
@@ -210,7 +214,7 @@ export default function InStockTable() {
             alignItems: "center",
             justifyContent: "center",
             height: 40,
-          }, globalstyle.themeColor1]}
+          }, globalstyle.themeColor2]}
       >  
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Text style={{ color: 'white' }}>Filter</Text>
@@ -256,16 +260,12 @@ export default function InStockTable() {
 
       {/* TABLE */}
       <FlatList
-        data={displayedData}
+        data={paginatedData}
         keyExtractor={(_, i) => i.toString()}
         renderItem={renderItem}
       />
 
-      {/* PAGINATION */}
-      {!searchItem &&
-      filterCategories.length === 0 &&
-      filterUnits.length === 0 &&
-      !sortInventory && (
+      {filteredData.length > ITEMS_PER_PAGE && (
         <View style={styles.pagination}>
           <Pressable disabled={page === 1} onPress={() => setPage(p => p - 1)}>
             <Text style={{ opacity: page === 1 ? 0.4 : 1 }}>Prev</Text>
@@ -278,7 +278,6 @@ export default function InStockTable() {
           </Pressable>
         </View>
       )}
-
 
       {/* DEV - RESET BUTTON */}
       {__DEV__ && (
@@ -389,13 +388,14 @@ export default function InStockTable() {
               flexDirection: 'row',
               justifyContent: 'space-between',
             }}
+            
           >
             <Text>Select category</Text>
             <Text>{categoryOpen ? '▲' : '▼'}</Text>
           </Pressable>
 
           {categoryOpen && (
-            <View
+            <ScrollView
               style={{
                 borderWidth: 1,
                 borderRadius: 8,
@@ -416,7 +416,7 @@ export default function InStockTable() {
                   <Text>{cat}</Text>
                 </Pressable>
               ))}
-            </View>
+            </ScrollView>
           )}
 
           {/* UNIT */}
@@ -447,7 +447,7 @@ export default function InStockTable() {
           </Pressable>
 
           {unitOpen && (
-            <View
+            <ScrollView
               style={{
                 borderWidth: 1,
                 borderRadius: 8,
@@ -468,7 +468,7 @@ export default function InStockTable() {
                   <Text>{u}</Text>
                 </Pressable>
               ))}
-            </View>
+            </ScrollView>
           )}
 
           {/* SORT */}
