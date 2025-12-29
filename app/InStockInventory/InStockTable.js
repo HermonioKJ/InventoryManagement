@@ -16,8 +16,10 @@ import globalstyle from '../globalstyle';
 import { useRouter } from 'expo-router';
 import Entypo from '@expo/vector-icons/Entypo';
 import AddForm from './(components)/FormModal';
+import FilterModal from './(components)/filterModal';
+import styles from './InStock_Styles'
 
-const ITEMS_PER_PAGE = 9;
+const ITEMS_PER_PAGE = 10;
 
 const DEFAULT_DATA = [
   { code: 'Ax30', name: 'Product 1', inventory: 23, unit: '1ml', category: 'Category A' },
@@ -51,9 +53,6 @@ export default function InStockTable() {
   const [filterCategories, setFilterCategories] = useState([]);
   const [filterUnits, setFilterUnits] = useState([]);
   const [sortInventory, setSortInventory] = useState(''); // 'asc' | 'desc'
-
-  const [categoryOpen, setCategoryOpen] = useState(false);
-  const [unitOpen, setUnitOpen] = useState(false);
 
   /* ---------- LOAD ---------- */
   useEffect(() => {
@@ -134,7 +133,7 @@ export default function InStockTable() {
       </Pressable>
     </View>
   );
-
+ 
   /* ---------- RESET (DEV) ---------- */
   const resetInventory = async () => {
     await AsyncStorage.removeItem('inventory');
@@ -263,6 +262,7 @@ export default function InStockTable() {
         data={paginatedData}
         keyExtractor={(_, i) => i.toString()}
         renderItem={renderItem}
+        scrollEnabled={false}
       />
 
       {filteredData.length > ITEMS_PER_PAGE && (
@@ -341,194 +341,19 @@ export default function InStockTable() {
         </Pressable>
       </Modal>
 
-      {/* FILTER MODAL */}
-      <Modal visible={filterModal} transparent animationType="fade">
-      <Pressable style={styles.modalOverlay} onPress={closeFilterModal}>
-        <Pressable style={styles.modalContent} onPress={e => e.stopPropagation()}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <Text style={{ fontWeight: 'bold', fontSize: 20 }}>
-              Filters
-            </Text>
+      {/* From filterModal.js */}
+      <FilterModal
+        visible={filterModal}
+        onClose={() => setFilterModal(false)}
+        filterCategories={filterCategories}
+        setFilterCategories={setFilterCategories}
+        filterUnits={filterUnits}
+        setFilterUnits={setFilterUnits}
+        sortInventory={sortInventory}
+        setSortInventory={setSortInventory}
+        clearAll={clearAllFilters}
+      />
 
-            <Pressable
-              onPress={clearAllFilters}
-              style={[styles.button, globalstyle.themeColor1, { paddingHorizontal: 12 }]}
-            >
-              <Text style={styles.buttonText}>Clear All</Text>
-            </Pressable>
-          </View>
-
-         
-
-          {/* CATEGORY */}
-          <Text style={{ fontWeight: 'bold', marginTop: 10 }}>Category</Text>
-
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginVertical: 6 }}>
-            {filterCategories.map(cat => (
-              <Chip
-                key={cat}
-                label={cat}
-                onRemove={() => setFilterCategories(prev => prev.filter(c => c !== cat))}
-              />
-            ))}
-          </View>
-
-          <Pressable
-            onPress={() => setCategoryOpen(o => !o)}
-            style={{
-              borderWidth: 1,
-              borderRadius: 8,
-              padding: 10,
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-            }}
-            
-          >
-            <Text>Select category</Text>
-            <Text>{categoryOpen ? '▲' : '▼'}</Text>
-          </Pressable>
-
-          {categoryOpen && (
-            <ScrollView
-              style={{
-                borderWidth: 1,
-                borderRadius: 8,
-                marginTop: 6,
-                maxHeight: 150,
-              }}
-            >
-              {uniqueCategories.map(cat => (
-                <Pressable
-                  key={cat}
-                  onPress={() =>
-                    setFilterCategories(prev =>
-                      prev.includes(cat) ? prev : [...prev, cat]
-                    )
-                  }
-                  style={{ padding: 10 }}
-                >
-                  <Text>{cat}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          )}
-
-          {/* UNIT */}
-          <Text style={{ fontWeight: 'bold', marginTop: 16 }}>Unit</Text>
-
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginVertical: 6 }}>
-            {filterUnits.map(u => (
-              <Chip
-                key={u}
-                label={u}
-                onRemove={() => setFilterUnits(prev => prev.filter(x => x !== u))}
-              />
-            ))}
-          </View>
-
-          <Pressable
-            onPress={() => setUnitOpen(o => !o)}
-            style={{
-              borderWidth: 1,
-              borderRadius: 8,
-              padding: 10,
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-            }}
-          >
-            <Text>Select unit</Text>
-            <Text>{unitOpen ? '▲' : '▼'}</Text>
-          </Pressable>
-
-          {unitOpen && (
-            <ScrollView
-              style={{
-                borderWidth: 1,
-                borderRadius: 8,
-                marginTop: 6,
-                maxHeight: 150,
-              }}
-            >
-              {uniqueUnits.map(u => (
-                <Pressable
-                  key={u}
-                  onPress={() =>
-                    setFilterUnits(prev =>
-                      prev.includes(u) ? prev : [...prev, u]
-                    )
-                  }
-                  style={{ padding: 10 }}
-                >
-                  <Text>{u}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          )}
-
-          {/* SORT */}
-          <Text style={{ fontWeight: 'bold', marginTop: 16 }}>
-            Sort Inventory
-          </Text>
-
-          <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
-            <Pressable onPress={() => setSortInventory('asc')}>
-              <Text style={{ color: sortInventory === 'asc' ? 'red' : 'black' }}>
-                Ascending
-              </Text>
-            </Pressable>
-
-            <Pressable onPress={() => setSortInventory('desc')}>
-              <Text style={{ color: sortInventory === 'desc' ? 'red' : 'black' }}>
-                Descending
-              </Text>
-            </Pressable>
-
-            <Pressable onPress={() => setSortInventory('')}>
-              <Text style={{ color: sortInventory === '' ? 'red' : 'black' }}>
-                None
-              </Text>
-            </Pressable>
-          </View>
-
-          <Pressable
-            style={[styles.button, globalstyle.themeColor1, { marginTop: 20 }]}
-            onPress={closeFilterModal}
-          >
-            <Text style={styles.buttonText}>Apply</Text>
-          </Pressable>
-
-        </Pressable>
-      </Pressable>
-    </Modal>
-      
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', padding: 12, borderBottomWidth: 1 },
-  cell: { flex: 1, textAlign: 'center' },
-  name: { flex: 2 },
-  headerText: { flex: 1, textAlign: 'center', color: 'white', fontWeight: 'bold' },
-  pagination: { flexDirection: 'row', justifyContent: 'space-between', padding: 12 },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalContent: { backgroundColor: 'white', width: '80%', padding: 20, borderRadius: 10 },
-  modalHeader: { fontSize: 22, fontWeight: 'bold', marginBottom: 15 },
-  fieldRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  label: { width: 90, fontWeight: 'bold' },
-  modalText: { flex: 1, paddingVertical: 4 },
-  button: { padding: 10, alignItems: 'center', borderRadius: 6 },
-  buttonText: { color: 'white', fontWeight: 'bold'},
-  SearchBar: { borderWidth: 1, borderColor: 'black', borderRadius: 10, paddingHorizontal: 10 },
-});

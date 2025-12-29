@@ -5,13 +5,19 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "type": "java",
+      "name": "Untitled",
+      "request": "launch",
+      "mainClass": "app.InStockInventory.Untitled",
+      "projectName": "InventoryManagement_ce8c4b1b"
+    },
+    {
       "name": "Debug Android Hermes",
       "request": "launch",
       "type": "reactnativedirect",
       "cwd": "${workspaceFolder}",
       "platform": "android"
     },
-
     {
       "name": "Attach to packager",
       "cwd": "${workspaceFolder}",
