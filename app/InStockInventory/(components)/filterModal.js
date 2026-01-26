@@ -4,12 +4,12 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  StyleSheet,
 } from 'react-native';
 
 import globalstyle from '../../globalstyle';
-import { useEffect, useState } from 'react';
+import { useEffect, useState} from 'react';
 import styles from '../InStock_Styles'
+import Entypo from '@expo/vector-icons/Entypo';
 
 export default function FilterModal({
   visible,
@@ -25,6 +25,11 @@ export default function FilterModal({
   clearAllFilters,
 }) {
 
+  
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [unitOpen, setUnitOpen] = useState(false);
+
+
     useEffect(() => {
         if (!visible) {
             setCategoryOpen(false);
@@ -32,9 +37,6 @@ export default function FilterModal({
         }
         }, [visible]);
 
-    const [categoryOpen, setCategoryOpen] = useState(false);
-    const [unitOpen, setUnitOpen] = useState(false);
-    
   const Chip = ({ label, onRemove }) => (
     <View
       style={[{
@@ -48,7 +50,7 @@ export default function FilterModal({
       }, globalstyle.themeColor1]}
     >
       <Text style={{ color: 'white', marginRight: 6 }}>{label}</Text>
-      <Pressable onPress={onRemove}>
+      <Pressable onPress={onRemove} hitSlop={10}>
         <Text style={{ color: 'white', fontWeight: 'bold' }}>×</Text>
       </Pressable>
     </View>
@@ -88,25 +90,26 @@ export default function FilterModal({
 
           <Pressable
             onPress={() => setCategoryOpen(o => !o)}
-            style={{ borderWidth: 1, borderRadius: 8, padding: 10 }}
+            style={{ borderWidth: 1, borderRadius: 8, padding: 10, flexDirection: 'row', justifyContent: 'space-between' }}
           >
-            <Text>Select category</Text>
+            <Text> Select category</Text>
+            {categoryOpen && (<Entypo name='chevron-down' size={20} style={{justifyContent:'flex-end'}}></Entypo>)}
           </Pressable>
 
           {categoryOpen && (
             <ScrollView style={{ maxHeight: 150, borderWidth: 1, marginTop: 6 }}>
-              {uniqueCategories.map(cat => (
-                <Pressable
-                  key={cat}
-                  onPress={() =>
-                    setFilterCategories(prev =>
-                      prev.includes(cat) ? prev : [...prev, cat]
-                    )
-                  }
-                  style={{ padding: 10 }}
-                >
-                  <Text>{cat}</Text>
-                </Pressable>
+              {uniqueCategories
+                .filter(cat => !filterCategories.includes(cat))
+                .map(cat => (
+                  <Pressable
+                    key={cat}
+                    onPress={() => {
+                      setFilterCategories(prev => [...prev, cat]);
+                    }}
+                    style={{ padding: 10 }}
+                  >
+                    <Text>{cat}</Text>
+                  </Pressable>
               ))}
             </ScrollView>
           )}
@@ -128,14 +131,17 @@ export default function FilterModal({
 
           <Pressable
             onPress={() => setUnitOpen(o => !o)}
-            style={{ borderWidth: 1, borderRadius: 8, padding: 10 }}
+            style={{ borderWidth: 1, borderRadius: 8, padding: 10, flexDirection: 'row', justifyContent: 'space-between' }}
           >
             <Text>Select unit</Text>
+            {unitOpen && (<Entypo name='chevron-down' size={20} style={{justifyContent:'flex-end'}}></Entypo>)}
           </Pressable>
 
-          {unitOpen && (
+          {unitOpen &&(
             <ScrollView style={{ maxHeight: 150, borderWidth: 1, marginTop: 6 }}>
-              {uniqueUnits.map(u => (
+              {uniqueUnits
+              .filter(u => !filterUnits.includes(u))
+              .map(u => (
                 <Pressable
                   key={u}
                   onPress={() =>

@@ -1,40 +1,65 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
   FlatList,
-  StyleSheet,
   TouchableOpacity,
   Modal,
   Pressable,
   TextInput,
   Alert,
-  ScrollView,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import globalstyle from '../globalstyle';
-import { useRouter } from 'expo-router';
 import Entypo from '@expo/vector-icons/Entypo';
-import AddForm from './(components)/FormModal';
+import AddForm from './(components)/AddFormModal';
 import FilterModal from './(components)/filterModal';
 import styles from './InStock_Styles'
+import EditModal from './(components)/editModal';
 
 const ITEMS_PER_PAGE = 10;
 
 const DEFAULT_DATA = [
-  { code: 'Ax30', name: 'Product 1', inventory: 23, unit: '1ml', category: 'Category A' },
-  { code: 'Ax31', name: 'Product 2', inventory: 24, unit: '1ml', category: 'Category A' },
-  { code: 'Ax32', name: 'Product 3', inventory: 30, unit: '1ml', category: 'Category A' },
-  { code: 'Ax33', name: 'Product 4', inventory: 15, unit: '2ml', category: 'Category B' },
-  { code: 'Ax34', name: 'Product 5', inventory: 12, unit: '2ml', category: 'Category B' },
-  { code: 'Ax35', name: 'Product 6', inventory: 40, unit: '5ml', category: 'Category B' },
-  { code: 'Ax30', name: 'Product 1', inventory: 23, unit: '10ml', category: 'Category C' },
-  { code: 'Ax31', name: 'Product 2', inventory: 24, unit: '11ml', category: 'Category C' },
-  { code: 'Ax32', name: 'Product 3', inventory: 30, unit: '12ml', category: 'Category C' },
-  { code: 'Ax33', name: 'Product 4', inventory: 15, unit: '3ml', category: 'Category D' },
-  { code: 'Ax34', name: 'Product 5', inventory: 12, unit: '24ml', category: 'Category D' },
-  { code: 'Ax35', name: 'Product 6', inventory: 40, unit: '55ml', category: 'Category D' },
+  { code: 'MO-STM-40-1L', name: 'STM 40', inventory: 0, unit: '1L', packaging: '24X1', wholesale: 190, retail: 195, category: 'Motor Oil' },
+  { code: 'MO-RVX-HD40-1L', name: 'REVX HD 40', inventory: 0, unit: '1L', packaging: '24X1', wholesale: 185, retail: 200, category: 'Motor Oil' },
+  { code: 'MO-RVX-HD40-4L', name: 'REVX HD 40', inventory: 0, unit: '4L', packaging: '6x4L', wholesale: 740, retail: 800, category: 'Motor Oil' },
+  { code: 'MO-RVX-HD40-18L', name: 'REVX HD 40', inventory: 0, unit: '18L', packaging: '18L/pail', wholesale: 0, retail: 3300, category: 'Motor Oil' },
+  { code: 'MO-RVX-HTP-1L', name: 'REV-X TURBO HTP 5W-40', inventory: 0, unit: '1L', packaging: '12x1', wholesale: 510, retail: 610, category: 'Motor Oil' },
+  { code: 'MO-RVX-830-1L', name: 'REV-X RX830 FULLY SYN.5W-30', inventory: 0, unit: '1L', packaging: '12X1', wholesale: 535, retail: 595, category: 'Motor Oil' },
+  { code: 'MO-RVX-830-4L', name: 'REV-X RX830 FULLY SYN.5W-30', inventory: 0, unit: '4L', packaging: '6X4L', wholesale: 2140, retail: 2380, category: 'Motor Oil' },
+  { code: 'MO-RVX-800-6L', name: 'REV-X RX800 FULLY SYN.5W-40', inventory: 0, unit: '6L', packaging: '4x6L', wholesale: 3210, retail: 3570, category: 'Motor Oil' },
+  { code: 'MO-RVX-800-4L', name: 'REV-X RX800 FULLY SYN.5W-40', inventory: 0, unit: '4L', packaging: '6x4L', wholesale: 2140, retail: 2380, category: 'Motor Oil' },
+  { code: 'MO-RVX-800-1L', name: 'REV-X RX800 FULLY SYN.5W-40', inventory: 0, unit: '1L', packaging: '12x1', wholesale: 535, retail: 595, category: 'Motor Oil' },
+  { code: 'MO-RVX-600-1L', name: 'REV-X RX600 SYN. BLEND 10W-40', inventory: 0, unit: '1L', packaging: '12x1', wholesale: 445, retail: 495, category: 'Motor Oil' },
+  { code: 'MO-RVX-600-4L', name: 'REV-X RX600 SYN. BLEND 10W-40', inventory: 0, unit: '4L', packaging: '6X4L', wholesale: 1780, retail: 1980, category: 'Motor Oil' },
+  { code: 'MO-RVX-600-6L', name: 'REV-X RX600 SYN. BLEND 10W-40', inventory: 0, unit: '6L', packaging: '4x6L', wholesale: 2670, retail: 2970, category: 'Motor Oil' },
+  { code: 'MO-RVX-530-1L', name: 'REV-X SUV RX530 10W-30', inventory: 0, unit: '1L', packaging: '12x1', wholesale: 240, retail: 260, category: 'Motor Oil' },
+  { code: 'MO-RVX-530-4L', name: 'REV-X SUV RX530 10W-30', inventory: 0, unit: '4L', packaging: '6x4L', wholesale: 960, retail: 1040, category: 'Motor Oil' },
+  { code: 'MO-RVX-HD30-1L', name: 'REV-X HD 30', inventory: 0, unit: '1L', packaging: '24X1', wholesale: 210, retail: 230, category: 'Motor Oil' },
+  { code: 'MO-RVX-TRK-1L', name: 'REV-X 400 TREKKER 15w40', inventory: 0, unit: '1L', packaging: '24X1', wholesale: 230, retail: 250, category: 'Motor Oil' },
+  { code: 'MO-RVX-TRK-4L', name: 'REV-X 400 TREKKER 15w40', inventory: 0, unit: '4L', packaging: '6x4L', wholesale: 920, retail: 1000, category: 'Motor Oil' },
+  { code: 'MO-RVX-TRK-6L', name: 'REV-X 400 TREKKER 15w40', inventory: 0, unit: '6L', packaging: '4x6L', wholesale: 1380, retail: 1500, category: 'Motor Oil' },
+  { code: 'MO-RVX-TRK-18L', name: 'REV-X 400 TREKKER 15w40', inventory: 0, unit: '18L', packaging: '18L/pail', wholesale: 0, retail: 4300, category: 'Motor Oil' },
+  { code: 'MO-RVX-HD4X-18L', name: 'REV-X HD 4X 15W40', inventory: 0, unit: '18L', packaging: '18L/pail', wholesale: 0, retail: 3800, category: 'Motor Oil' },
+  { code: 'MO-RVX-HD4X-4L', name: 'REV-X HD 4X 15W40', inventory: 0, unit: '4L', packaging: '6x4L', wholesale: 840, retail: 920, category: 'Motor Oil' },
+  { code: 'MO-RVX-HD4X-1L', name: 'REV-X HD 4X 15W40', inventory: 0, unit: '1L', packaging: '24X1', wholesale: 210, retail: 230, category: 'Motor Oil' },
+  { code: 'MO-BLZ-HTP-1L', name: 'BLAZE RACING HTP 0W-40', inventory: 0, unit: '1L', packaging: '12x1', wholesale: 510, retail: 610, category: 'Motor Oil' },
+  { code: 'MO-BLZ-830-1L', name: 'BLAZE RACING BR830 FULLY SYN. 5W30', inventory: 0, unit: '1L', packaging: '12x1', wholesale: 560, retail: 610, category: 'Motor Oil' },
+  { code: 'MO-BLZ-830-4L', name: 'BLAZE RACING BR830 FULLY SYN. 5W30', inventory: 0, unit: '4L', packaging: '6x4L', wholesale: 2240, retail: 2440, category: 'Motor Oil' },
+  { code: 'MO-BLZ-200-1L', name: 'BLAZE RACING 20w40 BR200', inventory: 0, unit: '1L', packaging: '12x1', wholesale: 210, retail: 220, category: 'Motor Oil' },
+  { code: 'MO-BLZ-200-4L', name: 'BLAZE RACING 20w40 BR200', inventory: 0, unit: '4L', packaging: '6x4L', wholesale: 840, retail: 880, category: 'Motor Oil' },
+  { code: 'MO-BLZ-800-4L', name: 'BLAZE RACING BR800 FULLY SYN.5W-40', inventory: 0, unit: '4L', packaging: '6x4L', wholesale: 2220, retail: 2450, category: 'Motor Oil' },
+  { code: 'MO-BLZ-800-1L', name: 'BLAZE RACING BR800 FULLY SYN.5W-40', inventory: 0, unit: '1L', packaging: '12x1', wholesale: 555, retail: 605, category: 'Motor Oil' },
+  { code: 'MO-BLZ-600-4L', name: 'BLAZE RACING BR600 SYN. BLEND 10W-40', inventory: 0, unit: '4L', packaging: '6x4L', wholesale: 1420, retail: 1650, category: 'Motor Oil' },
+  { code: 'MO-BLZ-600-1L', name: 'BLAZE RACING BR600 SYN. BLEND 10W-40', inventory: 0, unit: '1L', packaging: '12x1', wholesale: 385, retail: 425, category: 'Motor Oil' },
+  { code: 'MO-BLZ-630-1L', name: 'BLAZE RACING BR630 SYN. BLEND 5W-30', inventory: 0, unit: '1L', packaging: '12x1', wholesale: 385, retail: 425, category: 'Motor Oil' },
+  { code: 'MO-BLZ-630-4L', name: 'BLAZE RACING BR630 SYN. BLEND 5W-30', inventory: 0, unit: '4L', packaging: '6x4L', wholesale: 1420, retail: 1650, category: 'Motor Oil' },
+  { code: 'MO-BLZ-450-1L', name: 'BLAZE RACING 20w50 BR450', inventory: 0, unit: '1L', packaging: '12x1', wholesale: 250, retail: 265, category: 'Motor Oil' },
+  { code: 'MO-BLZ-450-4L', name: 'BLAZE RACING 20w50 BR450', inventory: 0, unit: '4L', packaging: '6x4L', wholesale: 1000, retail: 1060, category: 'Motor Oil' },
+  { code: 'MO-BLZ-400-1L', name: 'BLAZE RACING BR400 15W-40', inventory: 0, unit: '1L', packaging: '12x1', wholesale: 250, retail: 265, category: 'Motor Oil' },
+  { code: 'MO-BLZ-400-4L', name: 'BLAZE RACING BR400 15W-40', inventory: 0, unit: '4L', packaging: '6x4L', wholesale: 1000, retail: 1060, category: 'Motor Oil' },
 ];
+
 
 export default function InStockTable() {
   const [tableData, setTableData] = useState([]);
@@ -44,9 +69,6 @@ export default function InStockTable() {
   const [editableFields, setEditableFields] = useState({});
   const [page, setPage] = useState(1);
   const [searchItem, setsearchItem] = useState('');
-  const router = useRouter();
-
-  const [addFormVisible, setAddFormVisible] = useState(false);
 
   // Filter state
   const [filterModal, setFilterModal] = useState(false);
@@ -54,100 +76,103 @@ export default function InStockTable() {
   const [filterUnits, setFilterUnits] = useState([]);
   const [sortInventory, setSortInventory] = useState(''); // 'asc' | 'desc'
 
-  /* ---------- LOAD ---------- */
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [unitOpen, setUnitOpen] = useState(false);
+
+  const uniqueCategories = useMemo(() => [...new Set(tableData.map(item => item.category))], [tableData]);
+  const uniqueUnits = useMemo(() => [...new Set(tableData.map(item => item.unit))], [tableData]);
+
+
+  //local load
   useEffect(() => {
-    (async () => {
+    const loadInventory = async () => {
       const saved = await AsyncStorage.getItem('inventory');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        const migrated = parsed.map(item => ({ category: 'Uncategorized', ...item }));
-        setTableData(migrated);
-      } else {
-        setTableData(DEFAULT_DATA);
-      }
-    })();
+      setTableData(saved ? JSON.parse(saved) : DEFAULT_DATA);
+    };
+    loadInventory();
   }, []);
 
-  /* ---------- AUTO SAVE ---------- */
+  // Auto Save
   useEffect(() => {
-    AsyncStorage.setItem('inventory', JSON.stringify(tableData));
+    const timer = setTimeout(() => {
+      AsyncStorage.setItem('inventory', JSON.stringify(tableData));
+    }, 1000);
+
+    return () => clearTimeout(timer);
   }, [tableData]);
 
-  /* ---------- FILTERED DATA ---------- */
-  const filteredData = tableData
-    .filter(item =>
-      item.name.toLowerCase().includes(searchItem.toLowerCase()) ||
-      item.code.toLowerCase().includes(searchItem.toLowerCase())
-    )
-    .filter(item =>
-      filterCategories.length
-        ? filterCategories.includes(item.category)
-        : true
-    )
-    .filter(item =>
-      filterUnits.length
-        ? filterUnits.includes(item.unit)
-        : true
-    )
-    .sort((a, b) => {
-      if (!sortInventory) return 0;
-      return sortInventory === 'asc'
-        ? a.inventory - b.inventory
-        : b.inventory - a.inventory;
-    });
 
-  /* ---------- PAGINATION ---------- */
+  //Add Modal visible
+  const [AddFormModal, setAddFormModal] = useState(false)
+  
+  const openAddModal = () => {
+    setAddFormModal(true);
+  };
+
+  const handleCloseAddModal = useCallback(() => {
+    setAddFormModal(false);
+  }, []);
+
+  const handleAddItem = useCallback((item) => {
+    setTableData(prev => [...prev, item]);
+  }, []);
+
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchItem, filterCategories, filterUnits, sortInventory]);
+
+  //Filtered Data 
+    const filteredData = tableData
+      .filter(item => {
+        if (!item) return false; // Check if item exists
+        const name = String(item.name || '').toLowerCase();
+        const code = String(item.code || '').toLowerCase();
+        const packaging = String(item.packaging || '').toLowerCase();
+        const search = searchItem.toLowerCase();
+        
+        return name.includes(search) || 
+              code.includes(search) || 
+              packaging.includes(search);
+      })
+      .filter(item => {
+        if (!item) return false;
+        return filterCategories.length ? filterCategories.includes(item.category) : true;
+      })
+      .filter(item => {
+        if (!item) return false;
+        return filterUnits.length ? filterUnits.includes(item.unit) : true;
+      })
+      .sort((a, b) => {
+        if (!sortInventory) return 0;
+        return sortInventory === 'asc' ? (a.inventory || 0) - (b.inventory || 0) : (b.inventory || 0) - (a.inventory || 0);
+      });
+
+  //pagination logic
   const totalPages = Math.max(
     1,
     Math.ceil(filteredData.length / ITEMS_PER_PAGE)
   );
 
-  const paginatedData = filteredData.slice(
-    (page - 1) * ITEMS_PER_PAGE,
-    page * ITEMS_PER_PAGE
-  );
-
- const displayedData =
-  searchItem.length > 0 ||
-  filterCategories.length ||
-  filterUnits.length ||
-  sortInventory
-    ? filteredData
-    : paginatedData;
-
-  const Chip = ({ label, onRemove }) => (
-    <View
-      style={[{
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        borderRadius: 20,
-        marginRight: 6,
-        marginBottom: 6,
-      }, globalstyle.themeColor1]}
-    >
-      <Text style={{ color: 'white', marginRight: 6 }}>{label}</Text>
-      <Pressable onPress={onRemove}>
-        <Text style={{ color: 'white', fontWeight: 'bold' }}>×</Text>
-      </Pressable>
-    </View>
-  );
+    const paginatedData = filteredData.slice(
+      (page - 1) * ITEMS_PER_PAGE,
+      page * ITEMS_PER_PAGE
+    );
  
-  /* ---------- RESET (DEV) ---------- */
-  const resetInventory = async () => {
-    await AsyncStorage.removeItem('inventory');
-    setTableData(DEFAULT_DATA);
-    setPage(1);
-    setModalVisible(false);
-    setsearchItem('');
-    setFilterCategories([]);
-    setFilterUnits([]);
-    setSortInventory('');
-    Alert.alert('Dev Reset', 'Local inventory reset to defaults');
-  };
+  // //reset button just for dev
+  // const resetInventory = async () => {
+  //   await AsyncStorage.removeItem('inventory');
+  //   setTableData(DEFAULT_DATA);
+  //   setPage(1);
+  //   setModalVisible(false);
+  //   setsearchItem('');
+  //   setFilterCategories([]);
+  //   setFilterUnits([]);
+  //   setSortInventory('');
+  //   Alert.alert('Dev Reset', 'Local inventory reset to defaults');
+  // };
 
-  /* ---------- ROW PRESS ---------- */
+  //when pressed the row tables
   const onRowPress = (item) => {
     setSelectedItem(item);
     setEditableFields({ ...item });
@@ -155,7 +180,7 @@ export default function InStockTable() {
     setModalVisible(true);
   };
 
-  /* ---------- DELETE ---------- */
+  //delete function
   const handleDelete = () => {
     const updated = tableData.filter(i => i.code !== selectedItem.code);
     setTableData(updated);
@@ -168,43 +193,38 @@ export default function InStockTable() {
   };
 
   const renderItem = ({ item }) => (
-    <TouchableOpacity style={styles.row} onPress={() => onRowPress(item)}>
-      <Text style={styles.cell}>{item.code}</Text>
-      <Text style={[styles.cell, styles.name]}>{item.name}</Text>
-      <Text style={styles.cell}>{item.inventory}</Text>
+    <TouchableOpacity style={[styles.row, {height:45}]} onPress={() => onRowPress(item)}>
+      <Text style={[{fontWeight:'bold', flex: 2},styles.cell]}>{item.code}</Text>
+      <Text style={[styles.cell, styles.name, {flex: 2}]}>{item.name}</Text>
+      <Text style={[{flex: 1}, styles.cell]}>{item.inventory}</Text>
     </TouchableOpacity>
   );
 
-  const uniqueCategories = [...new Set(tableData.map(item => item.category))];
-  const uniqueUnits = [...new Set(tableData.map(item => item.unit))];
-
-  const closeFilterModal = () => {
-    setFilterModal(false);
-    setCategoryOpen(false);
-    setUnitOpen(false);
-  };
-
   const clearAllFilters = () => {
-  setFilterCategories([]);
-  setFilterUnits([]);
-  setSortInventory('');
-  setCategoryOpen(false);
-  setUnitOpen(false);
+    setFilterCategories([]);
+    setFilterUnits([]);
+    setSortInventory('');
+    setUnitOpen(false);
+    setCategoryOpen(false)
   };
 
+console.log('Parent rendered');
 
   return (
-    <View style={{ flex: 1, gap: 10, padding: 10 }}>
-
+    <View style={{ flex: 1, gap: 10}}>
+      {/* Search Bar + Filter Button */}
       <View style={{flexDirection:'row', gap: 10}}>
-        {/* Search bar */}
         <TextInput
           value={searchItem}
-          onChangeText={text => setsearchItem(text)}
+          onChangeText={setsearchItem}
           placeholder='Search'
-          style={[styles.SearchBar, {flex: 4 }]}
+          style={[styles.SearchBar, {flex: 4}]}
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+          clearButtonMode="while-editing"
         />
-        {/* Filter */}
+        {/* Filter Button*/}
         <TouchableOpacity
           onPress={() => setFilterModal(true)}
           style={[{
@@ -213,8 +233,7 @@ export default function InStockTable() {
             alignItems: "center",
             justifyContent: "center",
             height: 40,
-          }, globalstyle.themeColor2]}
-      >  
+          }, globalstyle.themeColor2]}>  
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Text style={{ color: 'white' }}>Filter</Text>
             <Entypo name="funnel" size={20} color="white" />
@@ -222,19 +241,19 @@ export default function InStockTable() {
         </TouchableOpacity>
       </View>
 
-      {/* Title + Add */}
-
       <AddForm
-        visible={addFormVisible}
-        onClose={() => setAddFormVisible(false)}
+        visible={AddFormModal}
+        onClose={handleCloseAddModal}
+        addItem={handleAddItem}
       />
 
-      <View style={{ flexDirection: 'row', marginBottom: 10, alignItems: 'center' }}>
+      {/* Title + Add Button */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10}}>
         <Text style={{ fontWeight: 'bold', fontSize: 25, flex: 3 }}>
           In Stock Inventory
         </Text>
         <TouchableOpacity
-          onPress={() => setAddFormVisible(true)}
+          onPress={openAddModal}
           style={[{
             padding: 10,
             borderRadius: 8,
@@ -243,7 +262,7 @@ export default function InStockTable() {
             height: 40
           }, globalstyle.themeColor1]}
         >
-          <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
             <Text style={{ color: 'white' }}>Add</Text>
             <Entypo name="add-to-list" size={20} color="white" />
           </View>
@@ -252,34 +271,47 @@ export default function InStockTable() {
 
       {/* HEADER */}
       <View style={[styles.row, globalstyle.themeColor2]}>
-        <Text style={styles.headerText}>Code</Text>
-        <Text style={[styles.headerText, styles.name]}>Name</Text>
+        <Text style={[styles.headerName, {marginRight:10}]}>Code</Text>
+        <Text style={[styles.headerName, {marginRight:10}]}>Name</Text>
         <Text style={styles.headerText}>Inventory</Text>
       </View>
 
       {/* TABLE */}
+    <View style={{ flex: 5 }}>
       <FlatList
         data={paginatedData}
         keyExtractor={(_, i) => i.toString()}
         renderItem={renderItem}
         scrollEnabled={false}
+        style={{flex:1}}
+        contentContainerStyle={{ flexGrow: 1 }}
       />
+    </View>
 
+      {/* pagination  */}
       {filteredData.length > ITEMS_PER_PAGE && (
-        <View style={styles.pagination}>
-          <Pressable disabled={page === 1} onPress={() => setPage(p => p - 1)}>
+        <View style={styles.paginationContainer}>
+          <Pressable style={[styles.paginationButtons]} disabled={page === 1} onPress={() => setPage(p => 1)}>
+            <Text style={{ opacity: page === 1 ? 0.4 : 1 }}>Top</Text>
+          </Pressable>
+
+          <Pressable style={[styles.paginationButtons]} disabled={page === 1} onPress={() => setPage(p => p - 1)}>
             <Text style={{ opacity: page === 1 ? 0.4 : 1 }}>Prev</Text>
           </Pressable>
 
           <Text>Page {page} / {totalPages}</Text>
 
-          <Pressable disabled={page === totalPages} onPress={() => setPage(p => p + 1)}>
+          <Pressable style={[styles.paginationButtons, {alignItems:'flex-end'} ]} disabled={page === totalPages} onPress={() => setPage(p => p + 1)}>
             <Text style={{ opacity: page === totalPages ? 0.4 : 1 }}>Next</Text>
+          </Pressable>
+
+          <Pressable style={[styles.paginationButtons, {alignItems:'flex-end'}]} disabled={page === totalPages} onPress={() => setPage(totalPages)}>
+            <Text style={{ opacity: page === totalPages ? 0.4 : 1 }}>Last</Text>
           </Pressable>
         </View>
       )}
 
-      {/* DEV - RESET BUTTON */}
+      {/* DEV - RESET BUTTON
       {__DEV__ && (
         <Pressable
           style={[styles.button, globalstyle.themeColor1, { margin: 12 }]}
@@ -287,59 +319,23 @@ export default function InStockTable() {
         >
           <Text style={styles.buttonText}>Reset Local Data</Text>
         </Pressable>
-      )}
+      )} */}
 
-      {/* EDIT MODAL */}
-      <Modal visible={modalVisible} transparent animationType="fade">
-        <Pressable style={styles.modalOverlay} onPress={() => setModalVisible(false)}>
-          <Pressable style={styles.modalContent} onPress={e => e.stopPropagation()}>
-            <TextInput
-              style={[styles.modalHeader, { borderBottomWidth: editableItem ? 1 : 0 }]}
-              value={editableFields.name ?? ''}
-              editable={editableItem}
-              onChangeText={t => setEditableFields(p => ({ ...p, name: t }))}
-            />
-
-            {['Code','Category','Inventory','Unit'].map((key) => (
-              <View key={key} style={styles.fieldRow}>
-                <Text style={styles.label}>{key}:</Text>
-                <TextInput
-                  style={[styles.modalText, { borderBottomWidth: editableItem ? 1 : 0 }]}
-                  value={String(editableFields[key.toLowerCase()] ?? '')}
-                  editable={editableItem}
-                  onChangeText={t => setEditableFields(p => ({ ...p, [key.toLowerCase()]: t }))}
-                />
-              </View>
-            ))}
-
-            <View style={{flexDirection: 'row', gap: 10, marginTop: 20, justifyContent:'space-evenly'}}>
-              <Pressable
-                style={[styles.button, globalstyle.themeColor1, {flex:1}]}
-                onPress={() => {
-                  if (editableItem) {
-                    setTableData(d =>
-                      d.map(i => i.code === selectedItem.code ? editableFields : i)
-                    );
-                    setEditableItem(false);
-                  } else setEditableItem(true);
-                }}
-              >
-                <Text style={styles.buttonText}>{editableItem ? 'Save' : 'Edit'}</Text>
-              </Pressable>
-
-              <Pressable
-                style={[styles.button, globalstyle.themeColor1, {flex:1}]}
-                onPress={() => Alert.alert('Delete?', 'Confirm delete', [
-                  { text: 'Cancel', style: 'cancel' },
-                  { text: 'OK', onPress: handleDelete },
-                ])}
-              >
-                <Text style={styles.buttonText}>Delete</Text>
-              </Pressable>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      {/* From editModal.js */}
+      <EditModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        editableItem={editableItem}
+        editableFields={editableFields}
+        setEditableFields={setEditableFields}
+        setEditableItem={setEditableItem}
+        onSave={(fields) => {
+          setTableData(d =>
+            d.map(i => i.code === selectedItem.code ? fields : i)
+          );
+        }}
+        onDelete={handleDelete}
+      />
 
       {/* From filterModal.js */}
       <FilterModal
@@ -351,9 +347,10 @@ export default function InStockTable() {
         setFilterUnits={setFilterUnits}
         sortInventory={sortInventory}
         setSortInventory={setSortInventory}
-        clearAll={clearAllFilters}
+        clearAllFilters={clearAllFilters}
+        uniqueCategories={uniqueCategories}
+        uniqueUnits={uniqueUnits}
       />
-
     </View>
   );
 }

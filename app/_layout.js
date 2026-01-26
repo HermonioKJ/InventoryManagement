@@ -3,15 +3,18 @@ import { Stack } from 'expo-router';
 import TopAppBar from '../components/Top-appBar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native';
+import { MenuProvider } from 'react-native-popup-menu';
 
 //customize shit based on the screens
 export default function Layout() {
   return (
-  <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-  <TopAppBar/>
-  <Stack screenOptions={{headerShown:false}} style={styles.stack}/>
-  </SafeAreaView>
-);
+    <MenuProvider>
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+        <TopAppBar/>
+        <Stack screenOptions={{headerShown:false}} style={styles.stack}/>
+      </SafeAreaView>
+    </MenuProvider>
+  );
 }
 
 const styles = StyleSheet.create({
