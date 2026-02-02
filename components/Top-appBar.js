@@ -5,12 +5,17 @@ import Entypo from '@expo/vector-icons/Entypo';
 import globalstyle from '../app/globalstyle'
 import { Menu, MenuOptions, MenuOption, MenuTrigger } from 'react-native-popup-menu';
 import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import * as Print from 'expo-print';
 import Papa from 'papaparse';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useInventory } from '../app/contexts/InStockInventory';
 
-export default function TopAppBar(){
+export default function TopAppBar(){ 
 const pathname = usePathname();
 const router = useRouter();
+const { getFilteredData } = useInventory();
 
 const styles = StyleSheet.create({
   TopApp: {
@@ -39,7 +44,6 @@ const GoToHome = () => {
 
 const handleImportCSV = async () => {
   try {
-    // Pick CSV file
     const result = await DocumentPicker.getDocumentAsync({
       type: 'text/csv',
       copyToCacheDirectory: true,
@@ -58,7 +62,6 @@ const handleImportCSV = async () => {
       skipEmptyLines: true,
       complete: async (results) => {
         try {
-
           const importedData = results.data.map(row => ({
             code: row.code || row.Code || '',
             name: row.name || row.Name || '',
@@ -112,8 +115,158 @@ const handleImportCSV = async () => {
   }
 };
 
-const handleExportCSV = () => {
-  Alert.alert('Coming Soon', 'Export CSV feature will be added soon!');
+const handleExportPDF = async () => {
+  try {
+    let data;
+    
+    if (getFilteredData && typeof getFilteredData === 'function') {
+      console.log('Calling getFilteredData from context');
+      data = getFilteredData();
+      console.log('Filtered data received:', data?.length);
+    } else {
+      console.log('getFilteredData is not a function or not available');
+    }
+    
+    if (!data || data.length === 0) {
+      console.log('No filtered data, falling back to all data');
+      const savedData = await AsyncStorage.getItem('inventory');
+      if (!savedData) {
+        Alert.alert('Error', 'No inventory data to export');
+        return;
+      }
+      data = JSON.parse(savedData);
+    }
+
+    if (data.length === 0) {
+      Alert.alert('Error', 'No items to export');
+      return;
+    }
+
+    console.log('Exporting data count:', data.length);
+
+    // Generate table rows
+    const tableRows = data.map(item => `
+      <tr>
+        <td style="border: 1px solid #ddd; padding: 8px; font-size: 10px;">${item.code}</td>
+        <td style="border: 1px solid #ddd; padding: 8px; font-size: 10px;">${item.name}</td>
+        <td style="border: 1px solid #ddd; padding: 8px; text-align: center; font-size: 10px;">${item.inventory}</td>
+        <td style="border: 1px solid #ddd; padding: 8px; font-size: 10px;">${item.unit}</td>
+        <td style="border: 1px solid #ddd; padding: 8px; font-size: 10px;">${item.packaging}</td>
+        <td style="border: 1px solid #ddd; padding: 8px; text-align: right; font-size: 10px;">₱${item.wholesale.toFixed(2)}</td>
+        <td style="border: 1px solid #ddd; padding: 8px; text-align: right; font-size: 10px;">₱${item.retail.toFixed(2)}</td>
+        <td style="border: 1px solid #ddd; padding: 8px; font-size: 10px;">${item.category}</td>
+      </tr>
+    `).join('');
+
+    const date = new Date();
+    const dateString = date.toLocaleDateString('en-PH', { 
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric' 
+    });
+
+    // HTML template
+    const html = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>Inventory Report</title>
+          <style>
+            @page {
+              margin: 20px;
+            }
+            body {
+              font-family: Arial, sans-serif;
+              margin: 0;
+              padding: 10px;
+            }
+            h1 {
+              text-align: center;
+              color: #333;
+              font-size: 18px;
+              margin: 10px 0;
+            }
+            .date {
+              text-align: center;
+              color: #666;
+              margin-bottom: 15px;
+              font-size: 12px;
+            }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              margin-top: 10px;
+              font-size: 10px;
+            }
+            th {
+              background-color: #4CAF50;
+              color: white;
+              padding: 8px 4px;
+              text-align: left;
+              border: 1px solid #ddd;
+              font-size: 11px;
+            }
+            td {
+              padding: 6px 4px;
+            }
+            tr:nth-child(even) {
+              background-color: #f2f2f2;
+            }
+            .summary {
+              margin-top: 15px;
+              font-weight: bold;
+              font-size: 12px;
+            }
+          </style>
+        </head>
+        <body>
+          <h1>Inventory Report</h1>
+          <p class="date">Generated on ${dateString}</p>
+          
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Qty</th>
+                <th>Unit</th>
+                <th>Pack</th>
+                <th>Wholesale</th>
+                <th>Retail</th>
+                <th>Category</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tableRows}
+            </tbody>
+          </table>
+          
+          <p class="summary">Total Items: ${data.length}</p>
+        </body>
+      </html>
+    `;
+
+    // Generate PDF
+    const { uri } = await Print.printToFileAsync({ 
+      html,
+      base64: false 
+    });
+
+    // Share PDF
+    await Sharing.shareAsync(uri, {
+      mimeType: 'application/pdf',
+      dialogTitle: 'Export Inventory PDF',
+      UTI: 'com.adobe.pdf',
+    });
+
+    Alert.alert('Success', `Exported ${data.length} items to PDF`);
+
+  } catch (error) {
+    Alert.alert('Error', 'Failed to export PDF');
+    console.error('Export error:', error);
+  }
 };
 
 if (pathname === '/') {
@@ -144,12 +297,11 @@ return(
                 <MenuOption onSelect={handleImportCSV}>
                    <Text style={{ padding: 10 }}>Import CSV</Text>
                 </MenuOption>
-                <MenuOption onSelect={handleExportCSV}>
-                  <Text style={{ padding: 10 }}>Export CSV</Text>
+                <MenuOption onSelect={handleExportPDF}>
+                  <Text style={{ padding: 10 }}>Export to PDF</Text>
                 </MenuOption>
               </MenuOptions>
             </Menu>
-
         </SafeAreaView>
     );
 }

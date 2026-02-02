@@ -3,13 +3,12 @@ import {
   Text,
   Modal,
   Pressable,
-  ScrollView,
 } from 'react-native';
-
 import globalstyle from '../../globalstyle';
-import { useEffect, useState} from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import styles from '../InStock_Styles'
 import Entypo from '@expo/vector-icons/Entypo';
+import DropDownPicker from 'react-native-dropdown-picker';
 
 export default function FilterModal({
   visible,
@@ -23,45 +22,54 @@ export default function FilterModal({
   uniqueCategories,
   uniqueUnits,
   clearAllFilters,
+  setFilterPackaging,
+  filterPackaging,
+  uniquePackaging,
+  categoryPackagingMap
 }) {
-
   
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [unitOpen, setUnitOpen] = useState(false);
+  const [packagingOpen, setPackagingOpen] = useState(false);
 
-
-    useEffect(() => {
-        if (!visible) {
-            setCategoryOpen(false);
-            setUnitOpen(false);
-        }
-        }, [visible]);
-
-  const Chip = ({ label, onRemove }) => (
-    <View
-      style={[{
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        borderRadius: 20,
-        marginRight: 6,
-        marginBottom: 6,
-      }, globalstyle.themeColor1]}
-    >
-      <Text style={{ color: 'white', marginRight: 6 }}>{label}</Text>
-      <Pressable onPress={onRemove} hitSlop={10}>
-        <Text style={{ color: 'white', fontWeight: 'bold' }}>×</Text>
-      </Pressable>
-    </View>
+  const categoryItems = useMemo(() => 
+    uniqueCategories.map(cat => ({ label: cat, value: cat })), 
+    [uniqueCategories]
   );
+
+  const unitItems = useMemo(() => 
+    uniqueUnits.map(unit => ({ label: unit, value: unit })), 
+    [uniqueUnits]
+  );
+
+  const filteredPackagingItems = useMemo(() => {
+    if (filterCategories.length === 0) {
+      return uniquePackaging.map(pkg => ({ label: pkg, value: pkg }));
+    }
+    
+    const packagingSet = new Set();
+    filterCategories.forEach(cat => {
+      if (categoryPackagingMap[cat]) {
+        categoryPackagingMap[cat].forEach(pkg => packagingSet.add(pkg));
+      }
+    });
+    
+    return Array.from(packagingSet).map(pkg => ({ label: pkg, value: pkg }));
+  }, [uniquePackaging, filterCategories, categoryPackagingMap]);
+
+  useEffect(() => {
+    if (!visible) {
+      setCategoryOpen(false);
+      setUnitOpen(false);
+      setPackagingOpen(false);
+    }
+  }, [visible]);
 
   return (
     <Modal visible={visible} transparent animationType="fade">
       <Pressable style={styles.modalOverlay} onPress={onClose}>
         <Pressable style={styles.modalContent} onPress={e => e.stopPropagation()}>
 
-          {/* HEADER */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text style={{ fontWeight: 'bold', fontSize: 20 }}>Filters</Text>
 
@@ -73,92 +81,69 @@ export default function FilterModal({
             </Pressable>
           </View>
 
-          {/* CATEGORY */}
           <Text style={{ fontWeight: 'bold', marginTop: 12 }}>Category</Text>
 
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginVertical: 6 }}>
-            {filterCategories.map(cat => (
-              <Chip
-                key={cat}
-                label={cat}
-                onRemove={() =>
-                  setFilterCategories(prev => prev.filter(c => c !== cat))
-                }
-              />
-            ))}
-          </View>
+          <DropDownPicker
+            open={categoryOpen}
+            value={filterCategories}
+            items={categoryItems}
+            setOpen={setCategoryOpen}
+            setValue={setFilterCategories}
+            multiple={true}
+            mode="BADGE"
+            badgeColors={[globalstyle.themeColor1.backgroundColor]}
+            badgeTextStyle={{ color: 'white' }}
+            style={{ 
+              borderWidth: 1, 
+              borderColor: '#ccc', 
+              borderRadius: 8,
+              marginBottom: categoryOpen ? 0 : 12
+            }}
+            dropDownContainerStyle={{
+              borderWidth: 1,
+              borderColor: '#ccc',
+              borderRadius: 8,
+              marginTop: 2
+            }}
+            placeholder="Select categories"
+            searchable={true}
+            searchPlaceholder="Search categories..."
+            zIndex={3000}
+            zIndexInverse={1000}
+          />
 
-          <Pressable
-            onPress={() => setCategoryOpen(o => !o)}
-            style={{ borderWidth: 1, borderRadius: 8, padding: 10, flexDirection: 'row', justifyContent: 'space-between' }}
-          >
-            <Text> Select category</Text>
-            {categoryOpen && (<Entypo name='chevron-down' size={20} style={{justifyContent:'flex-end'}}></Entypo>)}
-          </Pressable>
+          <Text style={{ fontWeight: 'bold', marginTop: 12 }}>Packaging</Text>
 
-          {categoryOpen && (
-            <ScrollView style={{ maxHeight: 150, borderWidth: 1, marginTop: 6 }}>
-              {uniqueCategories
-                .filter(cat => !filterCategories.includes(cat))
-                .map(cat => (
-                  <Pressable
-                    key={cat}
-                    onPress={() => {
-                      setFilterCategories(prev => [...prev, cat]);
-                    }}
-                    style={{ padding: 10 }}
-                  >
-                    <Text>{cat}</Text>
-                  </Pressable>
-              ))}
-            </ScrollView>
-          )}
+          <DropDownPicker
+            open={packagingOpen}
+            value={filterPackaging}
+            items={filteredPackagingItems}
+            setOpen={setPackagingOpen}
+            setValue={setFilterPackaging}
+            multiple={true}
+            mode="BADGE"
+            badgeColors={[globalstyle.themeColor1.backgroundColor]}
+            badgeTextStyle={{ color: 'white' }}
+            style={{ 
+              borderWidth: 1, 
+              borderColor: '#ccc', 
+              borderRadius: 8,
+              marginBottom: packagingOpen ? 0 : 12
+            }}
+            dropDownContainerStyle={{
+              borderWidth: 1,
+              borderColor: '#ccc',
+              borderRadius: 8,
+              marginTop: 2
+            }}
+            placeholder="Select packaging"
+            searchable={true}
+            searchPlaceholder="Search packaging..."
+            zIndex={1000}
+            zIndexInverse={3000}
+          />
 
-          {/* UNIT */}
-          <Text style={{ fontWeight: 'bold', marginTop: 16 }}>Unit</Text>
-
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginVertical: 6 }}>
-            {filterUnits.map(u => (
-              <Chip
-                key={u}
-                label={u}
-                onRemove={() =>
-                  setFilterUnits(prev => prev.filter(x => x !== u))
-                }
-              />
-            ))}
-          </View>
-
-          <Pressable
-            onPress={() => setUnitOpen(o => !o)}
-            style={{ borderWidth: 1, borderRadius: 8, padding: 10, flexDirection: 'row', justifyContent: 'space-between' }}
-          >
-            <Text>Select unit</Text>
-            {unitOpen && (<Entypo name='chevron-down' size={20} style={{justifyContent:'flex-end'}}></Entypo>)}
-          </Pressable>
-
-          {unitOpen &&(
-            <ScrollView style={{ maxHeight: 150, borderWidth: 1, marginTop: 6 }}>
-              {uniqueUnits
-              .filter(u => !filterUnits.includes(u))
-              .map(u => (
-                <Pressable
-                  key={u}
-                  onPress={() =>
-                    setFilterUnits(prev =>
-                      prev.includes(u) ? prev : [...prev, u]
-                    )
-                  }
-                  style={{ padding: 10 }}
-                >
-                  <Text>{u}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          )}
-
-          {/* SORT */}
-          <Text style={{ fontWeight: 'bold', marginTop: 16 }}>
+          <Text style={{ fontWeight: 'bold', marginTop: 12 }}>
             Sort Inventory
           </Text>
 
